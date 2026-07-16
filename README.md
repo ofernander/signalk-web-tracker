@@ -12,7 +12,7 @@ serves a map of the voyage for anyone you share the link with.
 - Offline position points buffered locally in SQLite and transmitted once internet/connection to server is restored
 
 ## Dependencies
-None. Uses built-in node:sqlite, node:crypto and fetch.
+node >=22.5.0, Currently CerboGX is not supported due to using node version 20.0 still
 
 ## Installation
 Install via the SignalK Appstore.
