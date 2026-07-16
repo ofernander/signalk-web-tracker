@@ -4,7 +4,7 @@ Self hosted vessel tracker, designed to share real time location to the public v
 Records position at intervals and sends to a remotely hosted tracking server. The tracker
 serves a map of the voyage for anyone you share the link with. 
 
-![The tracker map showing a vessel's route and last known position](./assets/screenshots/main.png)
+![Screenshot](./assets/screenshots/main.png)
 
 ## Features
 - Position reports to remote server
