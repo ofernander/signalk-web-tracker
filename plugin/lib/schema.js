@@ -1,0 +1,99 @@
+module.exports = {
+  type: 'object',
+  properties: {
+    interval: {
+      type: 'number',
+      title: 'Report Interval (minutes)',
+      description: 'How often to read position, buffer it, and push to the tracker.',
+      default: 15,
+      minimum: 1,
+      maximum: 1440
+    },
+
+    positionPath: {
+      type: 'string',
+      title: 'Position Path',
+      description: 'SignalK path to read vessel position from.',
+      default: 'navigation.position'
+    },
+
+    temperatureUnit: {
+      type: 'string',
+      title: 'Temperature Unit',
+      description: 'Temperatures are converted from SignalK Kelvin to this unit before being sent to the tracker. Speeds are always sent in knots and angles in degrees.',
+      enum: ['C', 'F'],
+      enumNames: ['Celsius (°C)', 'Fahrenheit (°F)'],
+      default: 'C'
+    },
+
+    minDistance: {
+      type: 'number',
+      title: 'Minimum Distance Between Points (meters)',
+      description: 'Skip recording if the vessel has moved less than this since the last recorded point. Set to 0 to record every interval regardless.',
+      default: 20,
+      minimum: 0,
+      maximum: 10000
+    },
+
+    maxInterval: {
+      type: 'number',
+      title: 'Force Position Every (hours)',
+      description: 'Always send a position at least this often, even if the vessel has not moved. Proves the tracker is alive during long stops. Set to 0 to disable.',
+      default: 24,
+      minimum: 0,
+      maximum: 168
+    },
+
+    endpoint: {
+      type: 'string',
+      title: 'Tracker Ingest URL',
+      description: 'Full URL of the tracker ingest endpoint, e.g. https://track.example.com/api/ingest',
+      default: ''
+    },
+
+    sharedKey: {
+      type: 'string',
+      title: 'Shared Signing Key',
+      description: 'HMAC key shared with the tracker. Must match the SHARED_KEY on the tracker host.',
+      default: '',
+      writeOnly: true
+    },
+
+    batchLimit: {
+      type: 'number',
+      title: 'Max Points Per Push',
+      description: 'Cap on points sent per cycle. Backlog drains over successive cycles.',
+      default: 500,
+      minimum: 1,
+      maximum: 5000
+    },
+
+    envPaths: {
+      type: 'array',
+      title: 'Environment Data Paths',
+      description: 'Additional SignalK paths to capture with each position.',
+      items: {
+        type: 'object',
+        properties: {
+          path: {
+            type: 'string',
+            title: 'SignalK Path'
+          },
+          label: {
+            type: 'string',
+            title: 'Display Label'
+          }
+        }
+      },
+      default: [
+        { path: 'navigation.headingMagnetic', label: 'Heading' },
+        { path: 'environment.wind.speedApparent', label: 'Wind Speed' },
+        { path: 'environment.wind.angleApparent', label: 'Wind Direction' },
+        { path: 'navigation.speedOverGround', label: 'Speed' },
+        { path: 'environment.outside.temperature', label: 'Air Temperature' },
+        { path: 'environment.water.temperature', label: 'Sea Temperature' },
+        { path: 'environment.outside.pressure', label: 'Barometric Pressure' }
+      ]
+    }
+  }
+};
