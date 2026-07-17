@@ -1,6 +1,6 @@
 {
   "name": "signalk-web-tracker",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "SignalK plugin that pushes vessel position and configurable environment data to a remote web tracker at intervals.",
   "main": "plugin/index.js",
   "engines": {

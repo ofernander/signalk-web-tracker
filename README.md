@@ -1,21 +1,23 @@
 # signalk-web-tracker
-Self hosted vessel tracker, designed to share real time location to the public via a [self hosted server](https://github.com/ofernander/signalk-web-tracker-server).
-
-Records position at intervals and sends to a remotely hosted tracking server. The tracker
-serves a map of the voyage for anyone you share the link with. 
+Self hosted vessel tracker plugin, designed to share real time location to the public via a companion app deployed with docker on a remote public facing host.
 
 ![Screenshot](./assets/screenshots/main.png)
 
 ## Features
-- Position reports to remote server
-- Configurable SignalK paths, logged on remote server
-- Offline position points buffered locally in SQLite and transmitted once internet/connection to server is restored
+- Position reports to remote tracking server
+- Configurable SignalK paths, displayed on remote tracking server
+- Offline position points buffered locally in a SQLite database and transmitted once internet/connection to tracking server is restored
+
+## Tracker server
+[signalk-web-tracker-server](https://github.com/ofernander/signalk-web-tracker-server)
+
+The compantion tracking server is designed to be deployed via Docker. Access to an off vessel public facing server with terminal access and a basic understanding terminal commands and web hosting practices is required.
 
 ## Dependencies
-node >=22.5.0, Currently CerboGX is not supported due to using node version 20.0 still
+node >=22.5.0, Currently CerboGX is not supported
 
 ## Installation
-Install via the SignalK Appstore.
+Install via the SignalK App store
 
 To install manually from npm:
 ```bash
@@ -23,7 +25,7 @@ cd ~/.signalk
 npm install signalk-web-tracker
 ```
 
-To run a local checkout for development:
+To build locally:
 ```bash
 git clone https://github.com/ofernander/signalk-web-tracker.git
 cd signalk-web-tracker
@@ -33,11 +35,3 @@ npm link signalk-web-tracker
 ```
 
 Restart SignalK, enable the plugin, then set the tracker URL and signing key.
-
-## Requirements
-Node 22.5 or newer — the plugin uses the built-in `node:sqlite` module.
-
-## Tracker server
-The server half is designed to be deployed via Docker. 
-[signalk-web-tracker-server](https://github.com/ofernander/signalk-web-tracker-server)
-
