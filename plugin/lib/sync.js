@@ -16,21 +16,24 @@ const crypto = require('node:crypto');
 const { haversineMeters } = require('./distance');
 
 class Sync {
-  constructor(app, storage, collector, options) {
+  constructor(app, storage, collector, options, pluginId) {
     this.app = app;
     this.storage = storage;
     this.collector = collector;
     this.options = options;
+    this.pluginId = pluginId;
     this.interval = null;      // movement timer
     this.heartbeat = null;     // forced-send timer
     this.positionWait = null;  // startup wait-for-position poll
     this.inFlight = false;     // guard against overlapping ticks
+    this.lastSentAt = null;    // Date of the last flush that advanced the watermark
   }
 
   start() {
     if (!this.options.endpoint || !this.options.sharedKey) {
       this.app.error('[Sync] endpoint or sharedKey not configured — not starting');
       this.app.setPluginError('Tracker endpoint or signing key not configured');
+      this.publishState('error');
       return;
     }
 
@@ -51,6 +54,7 @@ class Sync {
    */
   waitForPosition() {
     this.app.setPluginStatus('Waiting for GPS position…');
+    this.publishState('waiting');
     this.app.debug('[Sync] waiting for position before starting');
 
     let checks = 0;
@@ -73,6 +77,7 @@ class Sync {
           warned = true;
           this.app.error(`[Sync] still no position after ${checks} checks (~${checks * 5}s) — check positionPath and GPS source`);
           this.app.setPluginError('No GPS position after 5 minutes — still waiting. Check the position path and GPS source.');
+          this.publishState('error');
         }
         return; // keep polling
       }
@@ -228,16 +233,50 @@ class Sync {
     }
 
     this.storage.setWatermark(accepted);
+    this.lastSentAt = new Date();
     this.app.debug(`[Sync] flushed ${wire.length} points, watermark ${sinceId} -> ${accepted}`);
+  }
+
+  /**
+   * Local wall-clock time of the last successful send. Absolute rather than
+   * relative: the status only refreshes on a tick (default every 15 min), so a
+   * relative label would sit there going stale between updates.
+   */
+  fmtLastSent() {
+    if (!this.lastSentAt) return null;
+    return this.lastSentAt.toLocaleTimeString(undefined, {
+      hour: '2-digit', minute: '2-digit'
+    });
+  }
+
+  /**
+   * Publish plugin state to SignalK so it's visible in the data browser without
+   * digging through logs. Custom paths under vessels.self — not in the spec, but
+   * standard practice for plugin-owned data.
+   */
+  publishState(state) {
+    this.app.handleMessage(this.pluginId, {
+      updates: [{
+        values: [
+          { path: 'webTracker.state', value: state },
+          { path: 'webTracker.backlog', value: this.storage.getBacklogCount() },
+          { path: 'webTracker.lastSent', value: this.lastSentAt ? this.lastSentAt.toISOString() : null }
+        ]
+      }]
+    });
   }
 
   updateStatus() {
     const backlog = this.storage.getBacklogCount();
+    const sent = this.fmtLastSent();
     if (backlog === 0) {
-      this.app.setPluginStatus('Up to date');
+      // No send has happened yet this run — a restart with an empty backlog
+      // reaches here before flush() ever advances the watermark.
+      this.app.setPluginStatus(sent ? `Up to date · last sent ${sent}` : 'Up to date');
     } else {
       this.app.setPluginStatus(`${backlog} point(s) pending sync`);
     }
+    this.publishState('running');
   }
 }
 

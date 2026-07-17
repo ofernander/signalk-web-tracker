@@ -29,7 +29,7 @@ module.exports = function (app) {
         }
 
         plugin.collector = new Collector(app, plugin.options);
-        plugin.sync = new Sync(app, plugin.storage, plugin.collector, plugin.options);
+        plugin.sync = new Sync(app, plugin.storage, plugin.collector, plugin.options, plugin.id);
         plugin.sync.start();
 
         app.debug('Web Tracker started');
