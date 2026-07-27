@@ -44,6 +44,40 @@ module.exports = {
       maximum: 168
     },
 
+    turnBoost: {
+      type: 'boolean',
+      title: 'Capture Extra Points in Turns',
+      description: 'While moving, record additional points when course changes sharply, so tacks, gybes, and headland roundings are captured in detail instead of cut across by the fixed interval.',
+      default: true
+    },
+
+    turnThreshold: {
+      type: 'number',
+      title: 'Turn Sensitivity (degrees)',
+      description: 'How much course over ground must change to trigger an extra point. Lower captures gentler turns; higher only sharp ones.',
+      default: 20,
+      minimum: 1,
+      maximum: 180
+    },
+
+    turnInterval: {
+      type: 'number',
+      title: 'Turn Check Interval (seconds)',
+      description: 'How often to check course for a turn while moving. Only affects how quickly a turn is noticed — points are still only recorded when a turn actually happens.',
+      default: 15,
+      minimum: 1,
+      maximum: 300
+    },
+
+    turnMinSpeed: {
+      type: 'number',
+      title: 'Turn Detection Minimum Speed (knots)',
+      description: 'Below this speed, course over ground is unreliable (GPS jitter spins it wildly) and turn detection is skipped. 1 knot suits most vessels.',
+      default: 1,
+      minimum: 0,
+      maximum: 20
+    },
+
     endpoint: {
       type: 'string',
       title: 'Tracker Ingest URL',

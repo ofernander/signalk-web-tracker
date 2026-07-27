@@ -3,17 +3,22 @@
  *
  * Nothing runs until a valid GPS position is available (start() polls until it
  * appears — indefinitely; there is no timeout).
- * Once position is live, two independent timers write to the same local buffer:
+ * Once position is live, three independent timers write to the same local
+ * buffer:
  *   - the movement timer: every `interval` minutes, records a point if the
  *     vessel has moved past the minimum-distance threshold, then flushes.
  *   - the heartbeat timer: every `maxInterval` hours, forces a point regardless
  *     of movement (proves the tracker is alive during long stationary stretches),
  *     then flushes.
+ *   - the turn watch: every `turnInterval` seconds, records an extra point when
+ *     course over ground has swung past `turnThreshold` (skipped below
+ *     `turnMinSpeed`, where COG is unreliable), so maneuvers are captured in
+ *     detail. Records nothing on a straight course.
  * Recording is a local write that always succeeds; only the network flush can
  * fail, and it retries because the watermark only advances on a valid ACK.
  */
 const crypto = require('node:crypto');
-const { haversineMeters } = require('./distance');
+const { haversineMeters, angularDiffDegrees } = require('./distance');
 
 class Sync {
   constructor(app, storage, collector, options, pluginId) {
@@ -24,9 +29,11 @@ class Sync {
     this.pluginId = pluginId;
     this.interval = null;      // movement timer
     this.heartbeat = null;     // forced-send timer
+    this.turnWatch = null;     // fast course-change timer
     this.positionWait = null;  // startup wait-for-position poll
     this.inFlight = false;     // guard against overlapping ticks
     this.lastSentAt = null;    // Date of the last flush that advanced the watermark
+    this.lastCourse = null;    // COG (deg) at the last recorded point; turn reference
   }
 
   start() {
@@ -114,6 +121,16 @@ class Sync {
       this.app.debug(`[Sync] heartbeat timer every ${maxHours} h`);
       this.heartbeat = setInterval(() => this.tick(true), heartbeatMs);
     }
+
+    // Turn watch: a fast timer that records an extra point when course swings
+    // past the threshold, so maneuvers are captured between movement ticks. It
+    // only checks — records nothing on a straight course — so a motoring
+    // passage behaves exactly as before.
+    if (this.options.turnBoost !== false) {
+      const turnSec = this.options.turnInterval || 15;
+      this.app.debug(`[Sync] turn watch every ${turnSec}s (threshold ${this.options.turnThreshold ?? 20}°)`);
+      this.turnWatch = setInterval(() => this.checkTurn(), turnSec * 1000);
+    }
   }
 
   stop() {
@@ -128,6 +145,10 @@ class Sync {
     if (this.heartbeat) {
       clearInterval(this.heartbeat);
       this.heartbeat = null;
+    }
+    if (this.turnWatch) {
+      clearInterval(this.turnWatch);
+      this.turnWatch = null;
     }
     this.app.debug('[Sync] stopped');
   }
@@ -151,6 +172,30 @@ class Sync {
     } finally {
       this.inFlight = false;
     }
+  }
+
+  /**
+   * Turn-watch tick. Cheap and frequent: reads course, and only records a point
+   * if it has swung past the threshold AND the boat is moving fast enough for
+   * COG to be trustworthy. Bypasses the min-distance gate (force=true) — a
+   * detected turn is worth capturing even if the boat has barely advanced.
+   */
+  async checkTurn() {
+    if (this.inFlight) return;              // a tick is mid-flight; don't pile on
+    if (this.lastCourse === null) return;   // no reference course yet
+
+    const { cog, sog } = this.collector.collectCourse();
+    if (cog === null) return;               // no COG available on this vessel
+
+    const floor = this.options.turnMinSpeed ?? 1;
+    if (sog === null || sog < floor) return; // too slow — COG is noise
+
+    const threshold = this.options.turnThreshold ?? 20;
+    const swing = angularDiffDegrees(cog, this.lastCourse);
+    if (swing < threshold) return;          // not a turn
+
+    this.app.debug(`[Sync] turn: COG ${cog.toFixed(0)}° vs ${this.lastCourse.toFixed(0)}° (${swing.toFixed(0)}° > ${threshold}°) — recording`);
+    await this.tick(true); // force=true bypasses min-distance; the turn is the reason
   }
 
   /**
@@ -178,6 +223,11 @@ class Sync {
     }
 
     const id = this.storage.addPoint(reading);
+    // Refresh the turn reference to the course at this just-recorded point, so
+    // the next turn is measured from here. Read fresh: record() is also reached
+    // by the movement and heartbeat timers, which take no course sample.
+    const { cog } = this.collector.collectCourse();
+    if (cog !== null) this.lastCourse = cog;
     this.app.debug(`[Sync] recorded point ${id}${force ? ' (forced)' : ''} at ${reading.latitude.toFixed(5)}, ${reading.longitude.toFixed(5)}`);
   }
 

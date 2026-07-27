@@ -137,6 +137,24 @@ class Collector {
       env
     };
   }
+
+  /**
+   * Read course over ground (deg true) and speed over ground (kt) for the turn
+   * detector. Separate from collect(): these are fixed navigation paths used
+   * for sampling decisions, not part of the configurable env payload. Returns
+   * { cog, sog } with either field null if unavailable.
+   */
+  collectCourse() {
+    const cogRad = this.getValue('navigation.courseOverGroundTrue');
+    const sogMs = this.getValue('navigation.speedOverGround');
+    const cog = (typeof cogRad === 'number' && Number.isFinite(cogRad))
+      ? normalizeDegrees(cogRad * RAD_TO_DEG)
+      : null;
+    const sog = (typeof sogMs === 'number' && Number.isFinite(sogMs))
+      ? sogMs * MS_TO_KNOTS
+      : null;
+    return { cog, sog };
+  }
 }
 
 /** Round to a given number of decimal places. */
