@@ -55,18 +55,43 @@ test('schema declares the settings the plugin actually reads', () => {
   // renamed in the schema but not in the code (or vice versa), the setting
   // silently stops working — the plugin falls back to a default and nothing
   // errors.
+  //
+  // Note: the legacy single-server `endpoint`/`sharedKey` are deliberately NOT
+  // here. The code still reads them, but only from a previously-saved config to
+  // auto-migrate into `servers` — they are not user-facing form fields, so they
+  // must NOT be in the schema (see the assertion below).
   for (const key of [
     'interval',
     'positionPath',
     'temperatureUnit',
     'minDistance',
     'maxInterval',
-    'endpoint',
-    'sharedKey',
+    'servers',
     'batchLimit',
     'envPaths'
   ]) {
     assert.ok(properties[key], `schema is missing "${key}"`);
+  }
+});
+
+test('legacy single-server fields are not exposed as form fields', () => {
+  // They live on only as saved data for one-time migration into `servers`.
+  // Re-adding them to the schema brings back the confusing double UI.
+  const { properties } = createPlugin(fakeApp()).schema;
+  assert.equal(properties.endpoint, undefined);
+  assert.equal(properties.sharedKey, undefined);
+});
+
+test('servers array declares the per-destination fields sync.js reads', () => {
+  const { properties } = createPlugin(fakeApp()).schema;
+  const item = properties.servers.items;
+
+  assert.equal(properties.servers.type, 'array');
+  assert.equal(item.type, 'object');
+  // sync.js reads endpoint, sharedKey, and enabled off each entry. There is no
+  // name/label — a destination is identified by its endpoint URL.
+  for (const key of ['endpoint', 'sharedKey', 'enabled']) {
+    assert.ok(item.properties[key], `servers item is missing "${key}"`);
   }
 });
 

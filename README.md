@@ -4,9 +4,10 @@ Self hosted vessel tracker plugin, designed to share real time location to the p
 ![Screenshot](./assets/screenshots/main.png)
 
 ## Features
-- Position reports to remote tracking server
-- Configurable SignalK paths, displayed on remote tracking server
-- Offline position points buffered locally in a SQLite database and transmitted once internet/connection to tracking server is restored
+- Position reports to one or more tracking servers — e.g. a local server onboard plus a public one for friends and family
+- Each server drains independently: an always-on local server is never held up by an intermittent remote one, and vice versa
+- Configurable SignalK paths, displayed on the tracking server
+- Offline position points buffered locally in a SQLite database and transmitted once connection to each tracking server is restored
 
 ## Tracking server
 [signalk-web-tracker-server](https://github.com/ofernander/signalk-web-tracker-server)
@@ -34,4 +35,6 @@ cd ~/.signalk
 npm link signalk-web-tracker
 ```
 
-Restart SignalK, enable the plugin, then set the tracker URL and signing key.
+Restart SignalK, enable the plugin, then add one or more tracking servers under **Tracking Servers** — each with its own ingest URL and signing key. To run a local server onboard and a remote one for friends and family, add both here.
+
+Upgrading from a single-server version needs no reconfiguration: the old endpoint and key are migrated into the Tracking Servers list automatically on first start.
