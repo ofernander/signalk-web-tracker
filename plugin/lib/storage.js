@@ -2,9 +2,15 @@
  * Storage — local SQLite buffer for tracker points and the sync watermark.
  *
  * The database IS the durable send queue. Each recorded point persists here
- * immediately; the sync watermark tracks the last point id acknowledged by the
- * remote tracker. On reconnect after an outage, everything past the watermark
- * flushes in id order.
+ * immediately; a per-destination watermark tracks the last point id each remote
+ * tracker has acknowledged. On reconnect after an outage, everything past that
+ * server's watermark flushes in id order.
+ *
+ * Watermarks are per-destination (keyed by endpoint URL) so an always-on local
+ * server and an intermittent remote one advance independently — the local one
+ * draining cannot skip the remote past points it never received. The original
+ * single-server watermark lived in a one-row `sync_state` table; that value is
+ * migrated across on upgrade (see migrateLegacyWatermark).
  */
 const { DatabaseSync: Database } = require('node:sqlite'); // built-in Node 22.5+ — no deps
 const path = require('path');
@@ -44,17 +50,53 @@ class Storage {
       )
     `);
 
-    // Single-row watermark table. Row id pinned to 1. Default 0 so the first
-    // sync sends everything.
+    // Per-destination watermark: one row per tracking server, keyed by its
+    // ingest URL. Missing row means never synced -> treated as watermark 0, so
+    // a newly added server sends everything it hasn't got.
     this.db.exec(`
-      CREATE TABLE IF NOT EXISTS sync_state (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
+      CREATE TABLE IF NOT EXISTS destination_state (
+        endpoint TEXT PRIMARY KEY,
         last_synced_id INTEGER NOT NULL DEFAULT 0
       )
     `);
-    this.db.exec(`INSERT OR IGNORE INTO sync_state (id, last_synced_id) VALUES (1, 0)`);
+
+    // Legacy single-row watermark table (pre multi-server). Kept only so
+    // migrateLegacyWatermark can read the old value across an upgrade; no longer
+    // written to. Not created on fresh installs.
 
     this.db.exec(`CREATE INDEX IF NOT EXISTS idx_points_timestamp ON points(timestamp)`);
+  }
+
+  /**
+   * One-time upgrade bridge: if the old single-server watermark exists and the
+   * given endpoint has no per-destination row yet, carry the old value across so
+   * an upgrade doesn't re-send the whole buffer to a server that already has it.
+   * No-op on fresh installs (no legacy table) and once the row exists.
+   */
+  migrateLegacyWatermark(endpoint) {
+    if (!endpoint) return;
+    try {
+      if (this.getDestinationRow(endpoint)) return; // already tracked — don't clobber
+
+      const legacyTable = this.db.prepare(
+        `SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sync_state'`
+      ).get();
+      if (!legacyTable) return; // fresh install, nothing to migrate
+
+      const row = this.db.prepare(`SELECT last_synced_id FROM sync_state WHERE id = 1`).get();
+      const legacy = row ? row.last_synced_id : 0;
+      this.setWatermark(endpoint, legacy);
+      this.app.debug(`[Storage] migrated legacy watermark ${legacy} -> destination ${endpoint}`);
+    } catch (error) {
+      this.app.error(`[Storage] legacy watermark migration failed for ${endpoint}: ${error.message}`);
+    }
+  }
+
+  /** Raw destination_state row for an endpoint, or undefined. */
+  getDestinationRow(endpoint) {
+    return this.db.prepare(
+      `SELECT last_synced_id FROM destination_state WHERE endpoint = ?`
+    ).get(endpoint);
   }
 
   /**
@@ -107,22 +149,30 @@ class Storage {
     }));
   }
 
-  getWatermark() {
-    const row = this.db.prepare(`SELECT last_synced_id FROM sync_state WHERE id = 1`).get();
+  /** Last id acknowledged by a destination, or 0 if it has never synced. */
+  getWatermark(endpoint) {
+    const row = this.getDestinationRow(endpoint);
     return row ? row.last_synced_id : 0;
   }
 
-  setWatermark(lastSyncedId) {
-    this.db.prepare(`UPDATE sync_state SET last_synced_id = ? WHERE id = 1`).run(lastSyncedId);
+  /** Set (upsert) a destination's watermark. */
+  setWatermark(endpoint, lastSyncedId) {
+    this.db.prepare(`
+      INSERT INTO destination_state (endpoint, last_synced_id)
+      VALUES (?, ?)
+      ON CONFLICT(endpoint) DO UPDATE SET last_synced_id = excluded.last_synced_id
+    `).run(endpoint, lastSyncedId);
   }
 
   /**
-   * Count of points not yet acknowledged by the tracker. Useful for status.
+   * Count of points a given destination has not yet acknowledged. Useful for
+   * status — the worst-behind destination drives the headline backlog.
    */
-  getBacklogCount() {
-    const row = this.db.prepare(`
-      SELECT COUNT(*) AS n FROM points WHERE id > (SELECT last_synced_id FROM sync_state WHERE id = 1)
-    `).get();
+  getBacklogCount(endpoint) {
+    const watermark = this.getWatermark(endpoint);
+    const row = this.db.prepare(
+      `SELECT COUNT(*) AS n FROM points WHERE id > ?`
+    ).get(watermark);
     return row ? row.n : 0;
   }
 

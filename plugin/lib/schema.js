@@ -78,19 +78,34 @@ module.exports = {
       maximum: 20
     },
 
-    endpoint: {
-      type: 'string',
-      title: 'Tracker Ingest URL',
-      description: 'Full URL of the tracker ingest endpoint, e.g. https://track.example.com/api/ingest',
-      default: ''
-    },
-
-    sharedKey: {
-      type: 'string',
-      title: 'Shared Signing Key',
-      description: 'HMAC key shared with the tracker. Must match the SHARED_KEY on the tracker host.',
-      default: '',
-      writeOnly: true
+    servers: {
+      type: 'array',
+      title: 'Tracking Servers',
+      description: 'Servers to push position reports to. Add as many as you like — each drains independently, so an always-on local server and an intermittent remote one never hold each other up.',
+      items: {
+        type: 'object',
+        properties: {
+          enabled: {
+            type: 'boolean',
+            title: 'Enabled',
+            description: 'Uncheck to stop sending to this server without deleting its configuration.',
+            default: true
+          },
+          endpoint: {
+            type: 'string',
+            title: 'Ingest URL',
+            description: 'Full URL of the tracker ingest endpoint, e.g. https://track.example.com/api/ingest'
+          },
+          sharedKey: {
+            type: 'string',
+            title: 'Shared Signing Key',
+            description: 'HMAC key shared with this tracker. Must match the SHARED_KEY on that tracker host.'
+          }
+        }
+      },
+      default: [
+        { enabled: true, endpoint: '', sharedKey: '' }
+      ]
     },
 
     batchLimit: {
