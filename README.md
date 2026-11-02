@@ -15,7 +15,9 @@ Self hosted vessel tracker plugin, designed to share real time location to the p
 The compantion tracking server is designed to be deployed via Docker. Access to an off vessel public facing server with terminal access and a basic understanding of terminal commands and web hosting practices is required.
 
 ## Dependencies
-node >=22.5.0, Currently CerboGX is not supported
+node >=22.5.0
+
+SignalK running on CerboGX or device with VenusOS requires VenusOS v3.81 or higher.
 
 ## Installation
 Install via the SignalK App store
