@@ -2,6 +2,7 @@
 Self hosted vessel tracker plugin, designed to share real time location to the public via a companion app deployed with docker on a remote public facing host.
 
 ![Screenshot](./assets/screenshots/main.png)
+![Screenshot](./assets/screenshots/log.png)
 
 ## Features
 - Position reports to one or more tracking servers — e.g. a local server onboard plus a public one for friends and family
