@@ -138,7 +138,7 @@ module.exports = {
         { path: 'navigation.headingMagnetic', label: 'Heading' },
         { path: 'environment.wind.speedApparent', label: 'Wind Speed' },
         { path: 'environment.wind.angleApparent', label: 'Wind Direction' },
-        { path: 'navigation.speedOverGround', label: 'Speed' },
+        { path: 'navigation.speedOverGround', label: 'Boat Speed' },
         { path: 'environment.outside.temperature', label: 'Air Temperature' },
         { path: 'environment.water.temperature', label: 'Sea Temperature' },
         { path: 'environment.outside.pressure', label: 'Barometric Pressure' }
